@@ -217,7 +217,6 @@
   </style>
 </head>
 <body>
-  <!-- Simple Host-Ready Gate (Replace with Firebase Auth in Production) -->
   <section class="login-gate" id="loginGate">
     <div class="login-box">
       <h2>🔐 Admin Control Access</h2>
@@ -349,12 +348,13 @@
   <script type="module">
     const ADMIN_DEMO_PIN = "2026";
     const FIREBASE_CONFIG = {
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      storageBucket: "",
-      messagingSenderId: "",
-      appId: ""
+      apiKey: "AIzaSyBhCC2DKMTw9FG_XBE5VMsYbLKp6omyEC0",
+      authDomain: "choon-paan-admin.firebaseapp.com",
+      projectId: "choon-paan-admin",
+      storageBucket: "choon-paan-admin.firebasestorage.app",
+      messagingSenderId: "177002296289",
+      appId: "1:177002296289:web:b5efea82c4a84ec12218a0",
+      measurementId: "G-TGGVS3B475"
     };
 
     const hasFirebaseConfig = Boolean(FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.apiKey);
