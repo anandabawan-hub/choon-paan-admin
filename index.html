@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>චූන් පාන් Live Radar — Admin Control Panel</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #0b1120;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --green: #10b981;
+      --blue: #3b82f6;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Noto Sans Sinhala", system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    .login-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .login-box {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .login-box h2 { font-size: 18px; font-weight: 800; color: #fbbf24; }
+    .login-box p { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+    .app-shell { display: none; }
+
+    .topbar {
+      background: linear-gradient(135deg, #b45309, #d97706);
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .topbar h1 { font-size: 18px; font-weight: 800; }
+    .topbar p { font-size: 12px; opacity: 0.92; }
+
+    .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .mode-badge {
+      background: rgba(15, 23, 42, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .stat-card .label { font-size: 12px; color: var(--muted); }
+    .stat-card .value { font-size: 26px; font-weight: 900; margin-top: 4px; }
+    .val-amber { color: var(--amber); }
+    .val-green { color: var(--green); }
+    .val-blue { color: var(--blue); }
+    .val-red { color: var(--red); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    #adminMap {
+      width: 100%;
+      height: 360px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    .form-row { display: flex; flex-direction: column; gap: 5px; }
+    .form-row label { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+    input, select, textarea {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      width: 100%;
+    }
+
+    textarea { resize: vertical; min-height: 68px; }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn:hover { opacity: 0.9; }
+    .btn-amber { background: var(--amber); color: #0f172a; }
+    .btn-blue { background: var(--blue); }
+    .btn-green { background: var(--green); }
+    .btn-red { background: var(--red); }
+    .btn-dark { background: #0f172a; border: 1px solid rgba(255,255,255,0.28); }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 740px; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 700; font-size: 11.5px; }
+
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-block;
+    }
+    .b-vendor { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .b-customer { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .b-active { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .b-suspended { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .b-otp-yes { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .b-otp-no { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+
+    .inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #065f46;
+      border: 1px solid #34d399;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      z-index: 999;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <!-- Simple Host-Ready Gate (Replace with Firebase Auth in Production) -->
+  <section class="login-gate" id="loginGate">
+    <div class="login-box">
+      <h2>🔐 Admin Control Access</h2>
+      <p>චූන් පාන් Live Radar පරිපාලන පුවරුවට පිවිසෙන්න. Demo test සඳහා PIN: <code>2026</code></p>
+      <div class="form-row">
+        <label>Admin PIN / Passcode</label>
+        <input type="password" id="adminPinInput" placeholder="PIN ඇතුළත් කරන්න" />
+      </div>
+      <button class="btn btn-amber" onclick="unlockAdmin()">ඇතුළු වන්න</button>
+    </div>
+  </section>
+
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div>
+        <h1>🚐 චූන් පාන් Live Radar — Admin Dashboard</h1>
+        <p>ලංකාව පුරා සජීවී පාලනය, දත්ත සහ පණිවිඩ මධ්‍යස්ථානය</p>
+      </div>
+      <div class="top-right">
+        <div class="mode-badge" id="dataModeBadge">🧪 Demo Mode</div>
+        <button class="btn btn-dark btn-sm" onclick="lockAdmin()">Lock</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="label">සජීවී වෙළෙන්දන් (Online Vendors)</div>
+          <div class="value val-amber" id="statOnlineVendors">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">සජීවී පාරිභෝගිකයන් (Online Customers)</div>
+          <div class="value val-blue" id="statOnlineCustomers">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">අද මුණගැසුණු ගණන (Total Matches)</div>
+          <div class="value val-green" id="statTotalMatches">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">අත්හිටවූ ගිණුම් (Suspended)</div>
+          <div class="value val-red" id="statSuspended">0</div>
+        </div>
+      </section>
+
+      <section class="main-grid">
+        <div class="card">
+          <div class="card-title">
+            <span>🗺️ ලංකාව පුරා සජීවී සිතියම (Live Master Map)</span>
+            <span style="font-size:11px; color:var(--muted);">🟠 වෙළෙන්දා | 🔵 පාරිභෝගිකයා</span>
+          </div>
+          <div id="adminMap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>📢 පණිවිඩ සහ App Update පාලනය</span></div>
+
+          <div class="form-row">
+            <label>පණිවිඩය යවන කණ්ඩායම / පුද්ගලයා</label>
+            <select id="msgTarget">
+              <option value="broadcast">සියල්ලටම (Broadcast)</option>
+              <option value="vendor">වෙළෙන්දන්ට පමණක්</option>
+              <option value="customer">පාරිභෝගිකයන්ට පමණක්</option>
+              <option value="direct">පුද්ගලික (Direct UID)</option>
+            </select>
+          </div>
+
+          <div class="form-row" id="directUidRow" style="display:none;">
+            <label>Target UID</label>
+            <input type="text" id="targetUidInput" placeholder="උදා: v1 හෝ c1" />
+          </div>
+
+          <div class="form-row">
+            <label>මාතෘකාව</label>
+            <input type="text" id="msgTitle" placeholder="උදා: අද දින විශේෂ දැනුම්දීම" />
+          </div>
+
+          <div class="form-row">
+            <label>පණිවිඩය</label>
+            <textarea id="msgBody" placeholder="පණිවිඩය මෙතන ලියන්න..."></textarea>
+          </div>
+
+          <button class="btn btn-blue" onclick="sendMessage()">පණිවිඩය යවන්න</button>
+
+          <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:10px;">
+            <div class="inline-2">
+              <div class="form-row">
+                <label>Min Version Code</label>
+                <input type="number" id="minVerInput" value="1" />
+              </div>
+              <div class="form-row">
+                <label>Latest Version Code</label>
+                <input type="number" id="latestVerInput" value="1" />
+              </div>
+            </div>
+            <button class="btn btn-amber" onclick="saveAppConfig()">App Update Alert Save කරන්න</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>👥 වෙළෙන්දන් සහ පාරිභෝගිකයන් (Database)</span>
+          <input type="text" id="searchInput" placeholder="නම හෝ ෆෝන් නම්බර් සොයන්න..." style="max-width:240px;" oninput="renderTable()" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>නම</th>
+                <th>දුරකථන අංකය</th>
+                <th>OTP</th>
+                <th>වර්ගය</th>
+                <th>Sessions</th>
+                <th>පැය ගණන (අද)</th>
+                <th>මුණගැසීම්</th>
+                <th>තත්ත්වය</th>
+                <th>පාලනය</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module">
+    const ADMIN_DEMO_PIN = "2026";
+    const FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const hasFirebaseConfig = Boolean(FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.apiKey);
+
+    let usersState = [
+      { uid: "v1", name: "සුනිල් අයියා", phone: "+94771234567", phoneVerified: false, role: "vendor", sessions: 42, hoursToday: 4.5, matches: 18, status: "active", online: true, lat: 6.844, lng: 80.003 },
+      { uid: "v2", name: "නිමල් අයියා", phone: "+94719876543", phoneVerified: false, role: "vendor", sessions: 29, hoursToday: 3.2, matches: 11, status: "active", online: true, lat: 6.927, lng: 79.861 },
+      { uid: "v3", name: "කමල් පෙරේරා", phone: "+94765554433", phoneVerified: false, role: "vendor", sessions: 15, hoursToday: 0.0, matches: 6, status: "suspended", online: false, lat: 7.291, lng: 80.634 },
+      { uid: "c1", name: "රුවන්", phone: "+94772223344", phoneVerified: false, role: "customer", sessions: 19, hoursToday: 0.4, matches: 5, status: "active", online: true, lat: 6.849, lng: 80.009 },
+      { uid: "c2", name: "නිශාන්ති", phone: "+94758889900", phoneVerified: false, role: "customer", sessions: 8, hoursToday: 0.2, matches: 2, status: "active", online: true, lat: 6.915, lng: 79.874 },
+      { uid: "c3", name: "දිනේෂ්", phone: "+94701112233", phoneVerified: false, role: "customer", sessions: 3, hoursToday: 0.1, matches: 1, status: "active", online: false, lat: 6.053, lng: 80.221 }
+    ];
+
+    let db = null;
+    let firestoreMod = null;
+    let map = null;
+    let markerLayer = null;
+
+    function initMapOnce() {
+      if (map) return;
+      map = L.map("adminMap").setView([7.5, 80.6], 7);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+      markerLayer = L.layerGroup().addTo(map);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function renderStats() {
+      document.getElementById("statOnlineVendors").textContent = usersState.filter(u => u.role === "vendor" && u.online).length;
+      document.getElementById("statOnlineCustomers").textContent = usersState.filter(u => u.role === "customer" && u.online).length;
+      document.getElementById("statTotalMatches").textContent = usersState.filter(u => u.role === "vendor").reduce((s, u) => s + (u.matches || 0), 0);
+      document.getElementById("statSuspended").textContent = usersState.filter(u => u.status === "suspended").length;
+    }
+
+    function renderMapMarkers() {
+      if (!markerLayer) return;
+      markerLayer.clearLayers();
+      usersState.filter(u => u.online && typeof u.lat === "number" && typeof u.lng === "number").forEach(u => {
+        const color = u.role === "vendor" ? "#f59e0b" : "#3b82f6";
+        const marker = L.circleMarker([u.lat, u.lng], {
+          radius: u.role === "vendor" ? 9 : 6,
+          fillColor: color,
+          color: "#ffffff",
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.9
+        });
+        marker.bindPopup(`<b>${u.name}</b><br>${u.role === "vendor" ? "වෙළෙන්දා" : "පාරිභෝගිකයා"} • ${u.phone}`);
+        marker.addTo(markerLayer);
+      });
+    }
+
+    window.renderTable = function () {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const tbody = document.getElementById("usersTableBody");
+      const filtered = usersState.filter(u =>
+        (u.name || "").toLowerCase().includes(q) || (u.phone || "").includes(q)
+      );
+
+      tbody.innerHTML = filtered.map(u => `
+        <tr>
+          <td><strong>${u.name || "-"}</strong></td>
+          <td>${u.phone || "-"}</td>
+          <td><span class="badge ${u.phoneVerified ? "b-otp-yes" : "b-otp-no"}">${u.phoneVerified ? "OTP ✓" : "Simple"}</span></td>
+          <td><span class="badge ${u.role === "vendor" ? "b-vendor" : "b-customer"}">${u.role === "vendor" ? "වෙළෙන්දා" : "පාරිභෝගිකයා"}</span></td>
+          <td>${u.sessions || 0}</td>
+          <td>${Number(u.hoursToday || 0).toFixed(1)}h</td>
+          <td>${u.role === "vendor" ? (u.matches || 0) : "-"}</td>
+          <td><span class="badge ${u.status === "active" ? "b-active" : "b-suspended"}">${u.status === "active" ? "Active" : "Suspended"}</span></td>
+          <td style="display:flex; gap:6px;">
+            <button class="btn btn-sm ${u.status === "active" ? "btn-red" : "btn-green"}" onclick="toggleSuspend('${u.uid}')">
+              ${u.status === "active" ? "Suspend" : "Activate"}
+            </button>
+            <button class="btn btn-sm btn-blue" onclick="quickMsg('${u.uid}', '${u.name}')">Msg</button>
+          </td>
+        </tr>
+      `).join("");
+    };
+
+    window.toggleSuspend = async function (uid) {
+      const user = usersState.find(u => u.uid === uid);
+      if (!user) return;
+      const nextStatus = user.status === "active" ? "suspended" : "active";
+      user.status = nextStatus;
+      if (nextStatus === "suspended") user.online = false;
+
+      if (hasFirebaseConfig && db && firestoreMod) {
+        await firestoreMod.updateDoc(firestoreMod.doc(db, "users", uid), { status: nextStatus });
+      }
+      renderAll();
+      showToast(`${user.name} — ${nextStatus === "suspended" ? "ගිණුම අත්හිටවූවා" : "නැවත සක්‍රීය කළා"}`);
+    };
+
+    window.quickMsg = function (uid, name) {
+      const sel = document.getElementById("msgTarget");
+      sel.value = "direct";
+      document.getElementById("directUidRow").style.display = "flex";
+      document.getElementById("targetUidInput").value = uid;
+      document.getElementById("msgTitle").value = `${name} වෙත පුද්ගලික පණිවිඩය`;
+      document.getElementById("msgBody").focus();
+    };
+
+    window.sendMessage = async function () {
+      const scope = document.getElementById("msgTarget").value;
+      const targetUid = document.getElementById("targetUidInput").value.trim();
+      const title = document.getElementById("msgTitle").value.trim();
+      const body = document.getElementById("msgBody").value.trim();
+      if (!title || !body) {
+        showToast("මාතෘකාව සහ පණිවිඩය ඇතුළත් කරන්න.");
+        return;
+      }
+
+      if (hasFirebaseConfig && db && firestoreMod) {
+        await firestoreMod.addDoc(firestoreMod.collection(db, "messages"), {
+          scope,
+          targetUid: scope === "direct" ? targetUid : null,
+          title,
+          body,
+          createdAt: Date.now()
+        });
+      }
+      document.getElementById("msgTitle").value = "";
+      document.getElementById("msgBody").value = "";
+      showToast(`පණිවිඩය යැවීම සාර්ථකයි (${scope})`);
+    };
+
+    window.saveAppConfig = async function () {
+      const minV = Number(document.getElementById("minVerInput").value || 1);
+      const latV = Number(document.getElementById("latestVerInput").value || 1);
+      if (hasFirebaseConfig && db && firestoreMod) {
+        await firestoreMod.setDoc(firestoreMod.doc(db, "app_config", "global"), {
+          minSupportedVersionCode: minV,
+          latestVersionCode: latV,
+          updatedAt: Date.now()
+        }, { merge: true });
+      }
+      showToast(`App Config update කළා (Min: v${minV}, Latest: v${latV})`);
+    };
+
+    async function connectFirebaseLive() {
+      const badge = document.getElementById("dataModeBadge");
+      if (!hasFirebaseConfig) {
+        badge.textContent = "🧪 Demo Mode";
+        renderAll();
+        return;
+      }
+      try {
+        const [{ initializeApp }, fs] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
+        ]);
+        const app = initializeApp(FIREBASE_CONFIG);
+        db = fs.getFirestore(app);
+        firestoreMod = fs;
+        badge.textContent = "🟢 Firebase Live";
+
+        fs.onSnapshot(fs.collection(db, "users"), snap => {
+          const rows = [];
+          snap.forEach(doc => rows.push({ uid: doc.id, ...doc.data() }));
+          if (rows.length) {
+            usersState = rows.map(r => {
+              const prev = usersState.find(p => p.uid === r.uid) || {};
+              return { ...prev, ...r };
+            });
+            renderAll();
+          }
+        });
+      } catch (err) {
+        badge.textContent = "⚠️ Fallback Demo";
+        renderAll();
+      }
+    }
+
+    document.getElementById("msgTarget").addEventListener("change", e => {
+      document.getElementById("directUidRow").style.display = e.target.value === "direct" ? "flex" : "none";
+    });
+
+    window.unlockAdmin = function () {
+      const pin = document.getElementById("adminPinInput").value.trim();
+      if (pin !== ADMIN_DEMO_PIN) {
+        showToast("PIN වැරදියි.");
+        return;
+      }
+      sessionStorage.setItem("admin_unlocked", "1");
+      document.getElementById("loginGate").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
+      initMapOnce();
+      connectFirebaseLive();
+      renderAll();
+      setTimeout(() => map && map.invalidateSize(), 120);
+    };
+
+    window.lockAdmin = function () {
+      sessionStorage.removeItem("admin_unlocked");
+      document.getElementById("appShell").style.display = "none";
+      document.getElementById("loginGate").style.display = "flex";
+    };
+
+    function renderAll() {
+      renderStats();
+      renderMapMarkers();
+      renderTable();
+    }
+
+    if (sessionStorage.getItem("admin_unlocked") === "1") {
+      document.getElementById("loginGate").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
+      initMapOnce();
+      connectFirebaseLive();
+      renderAll();
+    }
+  </script>
+</body>
+</html>
